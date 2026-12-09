@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Workout Log v5.2.0</title>
+<title>Workout Log v5.3.0</title>
 <style>
 :root{
   --bg:#f5f5f7;--surface:#ffffff;--text:#111111;--muted:#6e6e73;--line:#dedee3;
@@ -121,6 +121,16 @@ body:has(.restPill.show) .toast{bottom:auto}
 .dayCard .cardBtns{display:flex;gap:6px;flex:0 0 auto}
 .skipBadge{background:color-mix(in srgb,#ff9f0a 18%,transparent)!important;color:#c77700!important}
 @media(prefers-color-scheme:dark){.skipBadge{color:#ffb340!important}}
+/* v5.3.0 マシン設定 */
+.dayStats{flex-wrap:wrap;row-gap:2px}
+.machineNote{display:flex;gap:8px;align-items:flex-start;width:100%;margin-top:9px;padding:9px 12px;border-radius:12px;background:var(--accent-soft);color:var(--text);text-align:left;font-size:13px;line-height:1.5;min-height:44px}
+.machineNote .mnIcon{flex:0 0 auto;color:var(--accent);font-weight:700}
+.machineNote .mnText{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.machineNote .mnEdit{flex:0 0 auto;color:var(--accent);font-size:12px;font-weight:650;padding-top:1px}
+.machineNote.empty{background:transparent;color:var(--accent);padding:0 2px;min-height:40px;align-items:center;font-size:12px;font-weight:650;margin-top:4px}
+.chipRow{display:flex;flex-wrap:wrap;gap:6px}.chipRow button{min-height:38px;border-radius:999px;padding:0 13px;background:var(--soft);color:var(--text);font-size:12px;font-weight:650}
+textarea.field{height:auto;min-height:128px;padding:10px 12px;line-height:1.55;resize:vertical}
+.machineRow .groupMeta{white-space:pre-wrap;overflow-wrap:anywhere}.machineRow .groupMeta.unset{color:var(--muted);opacity:.7}
 </style>
 </head>
 <body data-view="workoutView">
@@ -141,6 +151,7 @@ body:has(.restPill.show) .toast{bottom:auto}
       <button class="exercisePickerTrigger" id="positionText" type="button" aria-label="種目を選ぶ">1 / 4　種目一覧</button>
       <div class="exerciseTitleRow"><div class="exerciseName" id="exerciseName">—</div><button class="exerciseMore" id="exerciseMore" type="button" aria-label="この種目のオプション">•••</button></div>
       <div class="temporaryBadge hidden" id="temporaryBadge">今日だけ変更</div><div class="temporaryBadge skipBadge hidden" id="skipBadge">今日はスキップ（記録すると取り消し）</div>
+      <button class="machineNote empty hidden" id="machineNote" type="button"></button>
       <div class="subline" id="previousLine">前回 <strong>—</strong></div>
       <button class="subline targetToggle" id="targetLine" type="button">目標 <strong>—</strong></button><div class="targetReason hidden" id="targetReason"></div><div class="plateLine hidden" id="plateLine"></div>
       <button id="recalcGoal" class="recalcGoal" type="button">↻ 目標の重量・回数を再計算</button>
@@ -210,6 +221,11 @@ body:has(.restPill.show) .toast{bottom:auto}
     </div>
 
     <div class="settingSection">
+      <div class="settingHeader">マシン設定（シートの高さ・パッド位置など。ワークアウト画面の種目名の下に表示）</div>
+      <div class="group" id="machineList"></div>
+    </div>
+
+    <div class="settingSection">
       <div class="settingHeader">タイマー</div>
       <div class="group">
         <label class="groupRow"><div><div class="groupLabel">音</div><div class="groupMeta">休憩終了を知らせる（iPhoneは画面表示中のみ）</div></div><input id="timerSound" type="checkbox" switch style="width:22px;height:22px"></label>
@@ -228,7 +244,7 @@ body:has(.restPill.show) .toast{bottom:auto}
         <button class="groupRow" id="resetProgram" type="button" style="width:100%;background:transparent;text-align:left"><div><div class="groupLabel" style="color:var(--danger)">メニューを初期状態に戻す</div><div class="groupMeta">履歴は残ります</div></div><div class="chev">›</div></button>
       </div>
     </div>
-    <div class="date" style="text-align:center;padding:8px 0 20px">Workout Log v5.2.0 · データは端末内に保存</div>
+    <div class="date" style="text-align:center;padding:8px 0 20px">Workout Log v5.3.0 · データは端末内に保存</div>
   </section>
 </main>
 
@@ -279,6 +295,20 @@ body:has(.restPill.show) .toast{bottom:auto}
     <button class="secondaryAction hidden" id="restoreOriginal" type="button" style="margin-top:8px">元の種目に戻す</button>
     <button class="secondaryAction" id="skipExercise" type="button" style="margin-top:8px">今日はこの種目をスキップ</button>
     <button class="ghostAction" id="closeSubstitute" type="button" style="width:100%;margin-top:4px">キャンセル</button>
+  </div>
+</div>
+
+<div class="sheet" id="machineSheet" role="dialog" aria-modal="true" aria-label="マシン設定">
+  <div class="sheetPanel">
+    <div class="sheetHandle"></div>
+    <div class="sectionTitle" style="font-size:24px;margin-bottom:4px">マシン設定</div>
+    <div class="substituteNote" id="machineSheetName" style="margin-bottom:12px"></div>
+    <div class="chipRow" id="machineChips"></div>
+    <textarea class="field" id="machineText" maxlength="300" rows="5" placeholder="例：シート：4　背もたれ：3&#10;パッド：太ももの付け根&#10;手幅：人差し指がライン上" style="margin-top:10px"></textarea>
+    <div class="substituteNote" style="margin-top:6px">同じ種目なら、どのDayでも同じ設定が表示されます。記録・メニューには影響しません。</div>
+    <button class="primaryAction" id="saveMachine" type="button">保存</button>
+    <button class="secondaryAction hidden" id="clearMachine" type="button" style="margin-top:8px">設定を削除</button>
+    <button class="ghostAction" id="closeMachine" type="button" style="width:100%;margin-top:4px">キャンセル</button>
   </div>
 </div>
 
@@ -621,7 +651,57 @@ function addAlt520(list,e1){if(!Array.isArray(list)||list.some(e=>e&&e.alt))retu
   const add=ALT520.map(x=>({...x}));if(e1&&e1.squat){add[0].weight=r25(e1.squat*0.7);add[1].weight=r25(e1.squat*0.775)}if(e1&&e1.rdl)add[2].weight=e1.rdl;
   for(const x of add){const dup=list.findIndex(e=>e&&e.id===x.id);if(dup>=0)list.splice(dup,1)}
   at=list.findIndex(e=>e&&e.id==='ex-deadlift');list.splice(at>=0?at+1:0,0,...add);return true}
-const DEFAULT_PROGRAM=(()=>{const p=JSON.parse(JSON.stringify(PROGRAM_490));addAlt520(p['Day 4 下半身B＋背中']);return p})();
+const PROGRAM_490ALT=(()=>{const p=JSON.parse(JSON.stringify(PROGRAM_490));addAlt520(p['Day 4 下半身B＋背中']);return p})();
+// v5.3.0: 週5日・1回90分。Day1〜4の名前は変えない（前回の記録はそのまま表示）。土曜に「肩・腕・上胸」を追加。
+//  金曜は隔週（A週＝デッドリフト＋スクワット軽め、B週＝スクワット中重量）。補助種目の休憩は60〜90秒。
+const DAY5_530='Day 5 肩・腕・上胸';
+const PROGRAM_530={
+  'Day 1 上半身A':[
+    {id:'ex-bench',name:'ベンチプレス',weight:75,min:5,max:6,sets:3,step:2.5,restSec:180},
+    {id:'ex-smithincline',name:'スミスインクラインプレス',weight:0,min:8,max:10,sets:3,step:2.5,restSec:90},
+    {id:'ex-chinup',name:'チンニング',weight:0,min:6,max:10,sets:3,step:2.5,restSec:90},
+    {id:'ex-lat',name:'ラットプルダウン',weight:0,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-side',name:'ダンベルサイドレイズ',weight:4,min:12,max:15,sets:4,step:1,restSec:60},
+    {id:'ex-rear',name:'リアレイズマシン',weight:0,min:15,max:20,sets:3,step:2.5,restSec:60}
+  ],
+  'Day 2 下半身A＋肩':[
+    {id:'ex-squat',name:'バーベルスクワット',weight:77.5,min:5,max:6,sets:3,step:2.5,restSec:180},
+    {id:'ex-bulgarian',name:'ブルガリアンスクワット',weight:0,min:8,max:10,sets:3,step:1,restSec:90},
+    {id:'ex-legcurl',name:'シーテッドレッグカール',weight:50,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-donkeycalf',name:'ドンキーカーフ',weight:0,min:12,max:15,sets:3,step:5,restSec:60},
+    {id:'ex-smithshoulder',name:'スミスショルダープレス',weight:0,min:8,max:10,sets:3,step:2.5,restSec:90},
+    {id:'ex-side',name:'ダンベルサイドレイズ',weight:4,min:12,max:15,sets:3,step:1,restSec:60}
+  ],
+  'Day 3 上半身B・ベンチ軽め':[
+    {id:'ex-incline',name:'インクラインベンチプレス',weight:0,min:6,max:8,sets:3,step:2.5,restSec:120},
+    {id:'ex-bench',name:'ベンチプレス',weight:62.5,min:8,max:8,sets:3,step:2.5,restSec:150},
+    {id:'ex-chestpress',name:'チェストプレス',weight:0,min:10,max:12,sets:2,step:2.5,restSec:90},
+    {id:'ex-dip',name:'ディップス',weight:0,min:8,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-row',name:'シーテッドロウマシン',weight:0,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-lat',name:'ラットプルダウン',weight:0,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-rear',name:'リアレイズマシン',weight:0,min:15,max:20,sets:3,step:2.5,restSec:60}
+  ],
+  'Day 4 下半身B＋背中':[
+    {id:'ex-deadlift',name:'デッドリフト',weight:85,min:3,max:5,sets:3,step:2.5,restSec:180,alt:'A'},
+    {id:'ex-squatlight',name:'スクワット（軽め）',weight:60,min:8,max:8,sets:2,step:0,restSec:120,lift:'squat',alt:'A'},
+    {id:'ex-squatmed',name:'スクワット（中重量）',weight:70,min:8,max:8,sets:3,step:2.5,restSec:150,lift:'squat',minRir:2,alt:'B'},
+    {id:'ex-legcurl',name:'シーテッドレッグカール',weight:50,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-chinup',name:'チンニング',weight:0,min:6,max:10,sets:3,step:2.5,restSec:90},
+    {id:'ex-row',name:'シーテッドロウマシン',weight:0,min:10,max:12,sets:3,step:2.5,restSec:90},
+    {id:'ex-bbcurl',name:'バーベルカール',weight:30,min:8,max:12,sets:3,step:2.5,restSec:60},
+    {id:'ex-donkeycalf',name:'ドンキーカーフ',weight:0,min:12,max:15,sets:3,step:5,restSec:60}
+  ],
+  [DAY5_530]:[
+    {id:'ex-smithshoulder',name:'スミスショルダープレス',weight:0,min:8,max:10,sets:3,step:2.5,restSec:90},
+    {id:'ex-side',name:'ダンベルサイドレイズ',weight:4,min:12,max:15,sets:4,step:1,restSec:60},
+    {id:'ex-rear',name:'リアレイズマシン',weight:0,min:15,max:20,sets:3,step:2.5,restSec:60},
+    {id:'ex-inclinedb',name:'インクラインダンベルプレス',weight:20,min:10,max:12,sets:3,step:2,restSec:90},
+    {id:'ex-bbcurl',name:'バーベルカール',weight:30,min:10,max:12,sets:3,step:2.5,restSec:60},
+    {id:'ex-skull',name:'EZバー スカルクラッシャー',weight:20,min:10,max:12,sets:3,step:2.5,restSec:60}
+  ]
+};
+const DEFAULT_PROGRAM=clone0(PROGRAM_530);
+function clone0(x){return JSON.parse(JSON.stringify(x))}
 // 週ごとの％・回数・セット（[推定1RMに対する割合, 回数, セット数]）。8週目は最大重量の確認（シングル）。
 const BLOCK_TABLE={
   heavy:[[[.80,5,3]],[[.825,4,4]],[[.85,3,4]],[[.875,3,3]],[[.90,2,3]],[[.70,5,2]],[[.925,1,2],[.85,3,2]],[[.90,1,1],[.95,1,1],[1,1,1],[1.025,1,1]]],
@@ -629,7 +709,7 @@ const BLOCK_TABLE={
 };
 const BLOCK_WEEK_LABEL=['80%','82.5%','85%','87.5%','90%','軽くする週（70%）','92.5%シングル＋85%','最大重量の確認'];
 // 呼び方が変わった同じマシン（前回の記録をつなげる）。
-const NAME_ALIAS={'リアレイズマシン':'リアデルトマシン','プーリーロー':'シーテッドロウ','チェストプレス':'シーテッドチェストプレス'};
+const NAME_ALIAS={'リアレイズマシン':'リアデルトマシン','プーリーロー':'シーテッドロウ','シーテッドロウマシン':'シーテッドロウ','チェストプレス':'シーテッドチェストプレス'};
 const normName=n=>NAME_ALIAS[String(n||'')]||String(n||'');
 // v4.3.0: 旧Day（v3.9.9・v4.x）の記録を「前回」に使う。BIG3は重め／軽めの日を混同しない。
 const V4_KEYS=Object.keys(PROGRAM_400);
@@ -679,7 +759,7 @@ const dateText=()=>new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'
 const uid=()=>`w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
 const hashName=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return 'ex-'+(h>>>0).toString(36)};
 const temporaryExerciseId=(name,replacedId='')=>'alt-'+hashName(`${replacedId}|${String(name).trim()}`).slice(3);
-const CANON400={'スクワット（軽め）':'ex-squatlight','スクワット（中重量）':'ex-squatmed','スクワット（ボリューム）':'ex-squatvol','ベンチプレス（ボリューム）':'ex-benchvol','リアレイズマシン':'ex-rear','プーリーロー':'ex-row','シーテッドダンベルサイドレイズ':'ex-seatedside','インクラインリアレイズ':'ex-inclinerear','チンニング':'ex-chinup','ディップス':'ex-dip','ライイングサイドレイズ':'ex-lyingside','シーテッドチェストプレス':'ex-seatedchest','ライイングトライセプスEX':'ex-lyingtri','ワイドプルダウン':'ex-widepulldown','アシストディップス':'ex-assistdip','シーテッドロウ':'ex-row','ラテラルレイズマシン':'ex-lateralmachine','ブルガリアンスクワット':'ex-bulgarian','ドンキーカーフ':'ex-donkeycalf','アイソラテラルロウ':'ex-isorow','ケーブルフライ（ロー→ハイ）':'ex-cablefly','インクラインレバーロウ':'ex-inclinelever','ケーブルサイドレイズ':'ex-cableside','アシストチン':'ex-assistchin','ケーブルプルオーバー':'ex-pullover'};
+const CANON400={'シーテッドロウマシン':'ex-row','EZバー スカルクラッシャー':'ex-skull','スクワット（軽め）':'ex-squatlight','スクワット（中重量）':'ex-squatmed','スクワット（ボリューム）':'ex-squatvol','ベンチプレス（ボリューム）':'ex-benchvol','リアレイズマシン':'ex-rear','プーリーロー':'ex-row','シーテッドダンベルサイドレイズ':'ex-seatedside','インクラインリアレイズ':'ex-inclinerear','チンニング':'ex-chinup','ディップス':'ex-dip','ライイングサイドレイズ':'ex-lyingside','シーテッドチェストプレス':'ex-seatedchest','ライイングトライセプスEX':'ex-lyingtri','ワイドプルダウン':'ex-widepulldown','アシストディップス':'ex-assistdip','シーテッドロウ':'ex-row','ラテラルレイズマシン':'ex-lateralmachine','ブルガリアンスクワット':'ex-bulgarian','ドンキーカーフ':'ex-donkeycalf','アイソラテラルロウ':'ex-isorow','ケーブルフライ（ロー→ハイ）':'ex-cablefly','インクラインレバーロウ':'ex-inclinelever','ケーブルサイドレイズ':'ex-cableside','アシストチン':'ex-assistchin','ケーブルプルオーバー':'ex-pullover'};
 function canonicalId(name){const n=String(name||'');if(CANON400[n])return CANON400[n];if(n==='インクラインダンベルカール')return 'ex-inclinecurl';if(n==='ベンチプレス')return 'ex-bench';if(n==='ダンベルカール')return 'ex-dbcurl';if(n==='バーベルカール')return 'ex-bbcurl';if(n==='ローマシン')return 'ex-rowmachine';if(n==='シーテッドケーブルロー')return 'ex-cablerow';if(n==='スミスショルダープレス')return 'ex-smithshoulder';if(n==='OHケーブルトライセプスEX')return 'ex-ohtriceps';if(n==='プレートロード・インクラインチェストプレス')return 'ex-inclineplate';if(n==='インクラインダンベルプレス')return 'ex-inclinedb';if(n==='スミスインクラインプレス')return 'ex-smithincline';if(/インクラインベンチプレス/.test(n))return 'ex-incline';if(n==='ラットプルダウン')return 'ex-lat';if(n==='シーテッドロー')return 'ex-row';if(n==='バーベルスクワット')return 'ex-squat';if(n==='レッグプレス')return 'ex-legpress';if(n==='シーテッドレッグカール')return 'ex-legcurl';if(n==='プローンレッグカール')return 'ex-pronecurl';if(n==='Standing Multi Flight サイドレイズ')return 'ex-multiside';if(/サイドレイズ/.test(n))return 'ex-side';if(n==='リアデルト')return 'ex-rear';if(n==='チェストプレス')return 'ex-chestpress';if(n==='ペックフライ')return 'ex-pecfly';if(n==='プリーチャーカール')return 'ex-preacher';if(n==='デッドリフト')return 'ex-deadlift';if(n==='レッグエクステンション')return 'ex-legext';if(n==='プレートロード・ロー')return 'ex-platerow';if(n==='Standing Multi Flight サイドレイズ')return 'ex-multiside';if(n==='トライセプスプレスダウン')return 'ex-triceps';if(n==='ショルダープレス')return 'ex-shoulderpress';if(n==='スタンディングカーフレイズ')return 'ex-calf';if(n==='ヒップスラストマシン')return 'ex-hipthrust';if(n==='アブドミナル'||n==='アブドミナルマシン')return 'ex-abs';if(n==='ラットプルダウンマシン')return 'ex-lat';if(n==='チェストプレスマシン')return 'ex-chestpress';if(n==='チェストサポート・ロー')return 'ex-chestsupportedrow';if(n==='プリーチャーカールマシン')return 'ex-preacher';if(n==='45°プレートロード・レッグプレス'||n==='45°プレートロード・レッグプレス（足位置高め）')return 'ex-legpress45';if(n==='ヒップスラスト／グルートドライブ')return 'ex-hipthrust';if(n==='プレートロード式プルダウン')return 'ex-platepulldown';if(n==='プレートロード式ロー')return 'ex-platerow';if(n==='ショルダープレスマシン')return 'ex-shoulderpress';if(n==='リアデルトマシン')return 'ex-rear';if(n==='ルーマニアンデッドリフト')return 'ex-rdl';return null}
 const trimNum=n=>Number(n).toLocaleString('ja-JP',{maximumFractionDigits:2});
 const fmtTime=sec=>{sec=Math.max(0,Math.round(+sec||0));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`};
@@ -688,8 +768,8 @@ function defaultRestSec(name){const n=String(name||'');if(/ベンチ|スクワ�
 
 let raw=null;try{raw=JSON.parse(localStorage.getItem('workout-log-v35')||'null')}catch(_){}
 if(!raw){for(const key of ['workout-log-v34','workout-log-v33','workout-log-v32','workout-log-v31','workout-log-v3','workout-log-v2','workout-log-v1']){try{const x=JSON.parse(localStorage.getItem(key)||'null');if(x){raw=x;break}}catch(_){}}}
-let state={version:396,logs:[],memo:'',program:clone(DEFAULT_PROGRAM),conditions:{},active:null,timer:null,timerSettings:{vibrate:false,sound:true},lastBackupAt:null};
-if(raw){state.lastBackupAt=+raw.lastBackupAt||null;state.program399Applied=!!raw.program399Applied;state.program400Applied=!!raw.program400Applied;state.pendingProgram400=!!raw.pendingProgram400;state.program420Applied=!!raw.program420Applied;state.pendingProgram420=!!raw.pendingProgram420;state.program430Applied=!!raw.program430Applied;state.pendingProgram430=!!raw.pendingProgram430;state.program460Applied=!!raw.program460Applied;state.pendingProgram460=!!raw.pendingProgram460;state.program470Applied=!!raw.program470Applied;state.pendingProgram470=!!raw.pendingProgram470;state.program480Applied=!!raw.program480Applied;state.pendingProgram480=!!raw.pendingProgram480;state.program490Applied=!!raw.program490Applied;state.pendingProgram490=!!raw.pendingProgram490;state.program500Applied=!!raw.program500Applied;state.pendingProgram500=!!raw.pendingProgram500;state.block=raw.block||null;state.program510Applied=!!raw.program510Applied;state.pendingProgram510=!!raw.pendingProgram510;state.program520Applied=!!raw.program520Applied;state.pendingProgram520=!!raw.pendingProgram520;state.pendingProgram399=!!raw.pendingProgram399;state.logs=Array.isArray(raw.logs)?raw.logs:[];state.memo=raw.memo||'';state.program=raw.program||clone(DEFAULT_PROGRAM);state.conditions=raw.conditions||{};state.timerSettings=raw.timerSettings||{vibrate:false,sound:true};state.active=raw.active||null;state.timer=raw.timer||null;state.pendingStrengthProgram=!!raw.pendingStrengthProgram;state.pendingPowerbuilding390=!!raw.pendingPowerbuilding390;state.pendingPhysique391=!!raw.pendingPhysique391;state.pendingProgram395=!!raw.pendingProgram395}
+let state={version:396,logs:[],memo:'',program:clone(DEFAULT_PROGRAM),conditions:{},active:null,timer:null,timerSettings:{vibrate:false,sound:true},lastBackupAt:null,machineSettings:{}};
+if(raw){state.lastBackupAt=+raw.lastBackupAt||null;state.program399Applied=!!raw.program399Applied;state.program400Applied=!!raw.program400Applied;state.pendingProgram400=!!raw.pendingProgram400;state.program420Applied=!!raw.program420Applied;state.pendingProgram420=!!raw.pendingProgram420;state.program430Applied=!!raw.program430Applied;state.pendingProgram430=!!raw.pendingProgram430;state.program460Applied=!!raw.program460Applied;state.pendingProgram460=!!raw.pendingProgram460;state.program470Applied=!!raw.program470Applied;state.pendingProgram470=!!raw.pendingProgram470;state.program480Applied=!!raw.program480Applied;state.pendingProgram480=!!raw.pendingProgram480;state.program490Applied=!!raw.program490Applied;state.pendingProgram490=!!raw.pendingProgram490;state.program500Applied=!!raw.program500Applied;state.pendingProgram500=!!raw.pendingProgram500;state.block=raw.block||null;state.program510Applied=!!raw.program510Applied;state.pendingProgram510=!!raw.pendingProgram510;state.program520Applied=!!raw.program520Applied;state.pendingProgram520=!!raw.pendingProgram520;state.program530Applied=!!raw.program530Applied;state.pendingProgram530=!!raw.pendingProgram530;state.machineSettings=raw.machineSettings&&typeof raw.machineSettings==='object'&&!Array.isArray(raw.machineSettings)?raw.machineSettings:{};state.pendingProgram399=!!raw.pendingProgram399;state.logs=Array.isArray(raw.logs)?raw.logs:[];state.memo=raw.memo||'';state.program=raw.program||clone(DEFAULT_PROGRAM);state.conditions=raw.conditions||{};state.timerSettings=raw.timerSettings||{vibrate:false,sound:true};state.active=raw.active||null;state.timer=raw.timer||null;state.pendingStrengthProgram=!!raw.pendingStrengthProgram;state.pendingPowerbuilding390=!!raw.pendingPowerbuilding390;state.pendingPhysique391=!!raw.pendingPhysique391;state.pendingProgram395=!!raw.pendingProgram395}
 // v3.9.7: enable timer sound for users migrating from v3.9.6, where it defaulted off.
 // Preserve an explicitly enabled sound setting; old false values were the prior default.
 if(raw && (+raw.version||0)<396){state.timerSettings=state.timerSettings||{};state.timerSettings.sound=true;state.timerSettings.vibrate=false;state.version=396;}
@@ -1116,7 +1196,7 @@ function applyProgram510(){
   const prior=state.program||{};
   const same=(p,name)=>p&&normName(p.name)===normName(name);
   const anyName=name=>{for(const l of Object.values(prior)){const m=(Array.isArray(l)?l:[]).find(p=>same(p,name)&&+p.weight>0&&!p.plan);if(m)return m}return null};
-  const updated=clone(DEFAULT_PROGRAM);
+  const updated=clone(PROGRAM_490ALT);
   for(const list of Object.values(updated)){
     for(const ex of list){
       if(BIG3_IDS.includes(ex.id))continue;
@@ -1157,6 +1237,42 @@ if(!state.program520Applied){
     const a=state.active,k4=Object.keys(state.program||{}).find(x=>/^Day\s*4(\D|$)/.test(x));
     const busy4=a&&activeIsCurrent(a)&&a.session===k4&&(!!a.startedAt||Object.values(a.drafts||{}).some(d=>d.dirty||(d.sets||[]).some(x=>x.done)));
     if(busy4||state.pendingProgram400||state.pendingProgram420||state.pendingProgram430||state.pendingProgram460||state.pendingProgram470||state.pendingProgram480||state.pendingProgram490||state.pendingProgram500||state.pendingProgram510)state.pendingProgram520=true;else applyProgram520();
+  }
+}
+// v5.3.0: 週5日メニューへ。履歴・設定・マシン設定は変更しない。同じ種目（呼び方違いを含む）は今の重量・重量刻みを引き継ぐ。
+//  BIG3は同じ役割のDayから（ベンチは重め／軽めを分ける）。セット数・回数・休憩は新メニューの値。進行中のワークアウトがあれば終了後に適用。
+let program530JustApplied=false;
+function applyProgram530(){
+  const prior=state.program||{};
+  const same=(p,name)=>p&&normName(p.name)===normName(name);
+  const keyByNum=n=>Object.keys(prior).find(k=>new RegExp('^Day\\s*'+n+'(\\D|$)').test(k));
+  const dayList=n=>{const k=keyByNum(n);return k&&Array.isArray(prior[k])?prior[k]:[]};
+  const anyName=name=>{for(const l of Object.values(prior)){const m=(Array.isArray(l)?l:[]).find(p=>same(p,name)&&+p.weight>0&&!p.plan);if(m)return m}return null};
+  const r25=x=>Math.round(x/2.5)*2.5,sq=liftLatest('ex-squat','バーベルスクワット');
+  const big3Src={'Day 1 上半身A':1,'Day 2 下半身A＋肩':2,'Day 3 上半身B・ベンチ軽め':3,'Day 4 下半身B＋背中':4};
+  const updated=clone(PROGRAM_530);
+  for(const [day,list] of Object.entries(updated)){
+    for(const ex of list){
+      if(ex.id==='ex-squatlight'){if(sq>0)ex.weight=r25(sq*0.6);continue}
+      const m=BIG3_IDS.includes(ex.id)?dayList(big3Src[day]).find(p=>same(p,ex.name)&&!p.plan):anyName(ex.name);
+      if(m){if(+m.weight>0)ex.weight=+m.weight;if(m.step!==undefined&&Number.isFinite(+m.step)&&+m.step>=0)ex.step=+m.step;continue}
+      if(BIG3_IDS.includes(ex.id))continue;
+      const w=lastLoggedWeight(ex.id);if(w>0){ex.weight=w;continue}
+      if(ex.id==='ex-squatmed'&&sq>0)ex.weight=r25(sq*0.75);
+    }
+  }
+  state.program=updated;
+  state.active=null;state.timer=null;
+  state.program530Applied=true;state.pendingProgram530=false;
+  state.version=Math.max(+state.version||0,530);
+  program530JustApplied=true;
+}
+if(!state.program530Applied){
+  if(!raw){state.program530Applied=true}
+  else{
+    const a=state.active;
+    const busy=a&&activeIsCurrent(a)&&(!!a.startedAt||Object.values(a.drafts||{}).some(d=>d.dirty||(d.sets||[]).some(x=>x.done)));
+    if(busy||state.pendingProgram400||state.pendingProgram420||state.pendingProgram430||state.pendingProgram460||state.pendingProgram470||state.pendingProgram480||state.pendingProgram490||state.pendingProgram500||state.pendingProgram510||state.pendingProgram520)state.pendingProgram530=true;else applyProgram530();
   }
 }
 if((+state.version||0)<399)state.version=399;
@@ -1256,6 +1372,14 @@ function prevRecord(ex){
     if(l.id===activeId||!carriedSession(l.session,session,ex))continue;
     const e=(l.exercises||[]).find(x=>sameExerciseRecord(x,ex));
     if(e?.sets?.some(set=>set.done!==false))return {l,e};
+  }
+  // v5.3.0: そのDayにまだ記録がない種目は、別のDayの同じ種目の直近記録を使う（BIG3と代替種目は対象外）。
+  if(ex&&!ex.temporary&&!BIG3_IDS.includes(ex.id)){
+    for(let i=state.logs.length-1;i>=0;i--){
+      const l=state.logs[i];if(l.id===activeId)continue;
+      const e=(l.exercises||[]).find(x=>sameExerciseRecord(x,ex));
+      if(e?.sets?.some(set=>set.done!==false))return {l,e,cross:true};
+    }
   }
   return null;
 }
@@ -1409,8 +1533,8 @@ function renderDayCard(){
   const sb=$('#shortModeBtn');if(sb){const on=!!(state.active?.shortMode&&state.active.session===session&&activeIsCurrent());sb.classList.toggle('on',on);sb.setAttribute('aria-pressed',String(on));sb.textContent=on?'時短 ON':'時短'}
   const box=$('#dayStats');if(!box)return;const {total,done,remainSec}=workoutStats(),a=state.active;
   const started=activeIsCurrent(a)&&a.session===session&&a.startedAt;const elapsed=started?Math.max(0,Math.round((Date.now()-a.startedAt)/60000)):0;const remain=Math.round(remainSec/60);
-  let right;if(done>=total&&total)right=started?`完了 · <b>${elapsed}分</b>`:'完了';else if(started)right=`経過 <b>${elapsed}分</b> · <span class="${elapsed+remain>65?'warn':''}">残り約${remain}分</span>`;else right=`予定 約${remain}分`;
-  const wk=altWeekFor(session);box.innerHTML=`<span><b>${done}/${total}</b> セット${wk?` · ${wk==='A'?'A週：デッドリフト':'B週：スクワット＋RDL'}`:''}</span><span>${right}</span>`;
+  let right;if(done>=total&&total)right=started?`完了 · <b>${elapsed}分</b>`:'完了';else if(started)right=`経過 <b>${elapsed}分</b> · <span class="${elapsed+remain>90?'warn':''}">残り約${remain}分</span>`;else right=`予定 約${remain}分`;
+  const wk=altWeekFor(session);box.innerHTML=`<span><b>${done}/${total}</b> セット${wk?` · ${wk==='A'?'A週：デッドリフト':'B週：スクワット中重量'}`:''}</span><span>${right}</span>`;
   const bar=$('#dayBar');bar.querySelector('i').style.width=`${total?Math.round(done/total*100):0}%`;bar.classList.toggle('good',total>0&&done>=total);
 }
 setInterval(()=>{if(!document.hidden&&$('#workoutView').classList.contains('on'))renderDayCard()},20000);
@@ -1438,11 +1562,12 @@ function renderRestoreHint(){
 function backupOverdue(){const n=daysSince(state.lastBackupAt);return state.logs.some(l=>(l.exercises||[]).length)&&(n===null||n>=7)}
 let altAdvKey=null; // 隔週で休みの種目は、そのDayを開いた最初の1回だけ自動で飛ばす（自分で選んだ時は飛ばさない）
 function renderWorkout(){
-  renderSessions();$('#topTitle').textContent=session;const list=state.program[session]||[];if(!list.length){$('#exerciseName').textContent='種目がありません';$('#setRows').innerHTML='';return}if(idx>=list.length)idx=list.length-1;if(idx<0)idx=0;
+  renderSessions();$('#topTitle').textContent=session;const list=state.program[session]||[];if(!list.length){renderMachineNote(null);$('#exerciseName').textContent='種目がありません';$('#setRows').innerHTML='';return}if(idx>=list.length)idx=list.length-1;if(idx<0)idx=0;
   {const key=session+'|'+isoToday();if(altAdvKey!==key){altAdvKey=key;if(isAltOff(list[idx])&&!exerciseDoneCount(list[idx])){for(let j=0;j<list.length;j++){const k=(idx+j)%list.length;if(!isAltOff(list[k])){idx=k;break}}}}}
   const baseEx=list[idx],ex=effectiveExercise(baseEx),pr=prevRecord(ex),p=pr?.e||null,t=target(ex),d=ensureDraft(ex);state.active.currentIndex=idx;persist();
   $('#topTitle').textContent=session;$('#positionText').textContent=`${idx+1} / ${list.length}　種目一覧`;$('#exerciseName').textContent=ex.name;$('#temporaryBadge').classList.toggle('hidden',!ex.temporary);$('#skipBadge').classList.toggle('hidden',!isSkipped(baseEx));$('#skipBadge').textContent=isAltOff(baseEx)?'今週は休み（隔週）。行う場合は「•••」から':'今日はスキップ（記録すると取り消し）';
-  $('#previousLine').innerHTML=`前回${pr?`（${esc(shortDate(pr.l.date))}）`:''} <strong>${p?esc(compactShareSets(p).main):'未記録'}</strong>${p&&p.rir!==''&&p.rir!=null?` <span class="nw">· RIR ${esc(p.rir)}</span>`:''}`;
+  renderMachineNote(ex);
+  $('#previousLine').innerHTML=`前回${pr?`（${esc(shortDate(pr.l.date))}${pr.cross?'・別のDay':''}）`:''} <strong>${p?esc(compactShareSets(p).main):'未記録'}</strong>${p&&p.rir!==''&&p.rir!=null?` <span class="nw">· RIR ${esc(p.rir)}</span>`:''}`;
   $('#targetLine').innerHTML=`目標 <strong>${esc(compactShareSets({id:ex.id,sets:d.sets}).main)}</strong>`;$('#weightHead').textContent=BW_IDS.has(ex.id)?'加重 kg':'重量 kg';renderPlateLine(ex,d);$('#targetReason').textContent=d.why||t.why;$('#targetReason').classList.add('hidden');$('#recalcGoal').classList.toggle('hidden',d.sets.some(x=>x.done));
   const rows=$('#setRows');rows.innerHTML='';
   const nextIncomplete=d.sets.findIndex(s=>!s.done);d.sets.forEach((s,i)=>{const row=document.createElement('div');row.className='setRow'+(s.done?' isDone':'')+(i===nextIncomplete?' current':'');const disabled=!s.done&&nextIncomplete>=0&&i!==nextIncomplete;row.innerHTML=`<div class="setIndex">${i+1}</div><input class="num weightInput" data-i="${i}" type="number" inputmode="decimal" step=".25" min="0" value="${s.w||''}" aria-label="${i+1}セット目 重量"><input class="num repsInput" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${s.r||''}" aria-label="${i+1}セット目 回数"><button class="check${s.done?' done':''}" data-i="${i}" type="button" aria-label="${i+1}セット目 完了"${disabled?' disabled':''}>${s.done?'✓':'○'}</button>`;rows.appendChild(row)});
@@ -1465,7 +1590,8 @@ function renderDailyOverview(){
     const prior=previous?.sets?.length?compactShareSets(previous).main:'記録なし';
     const planned=compactShareSets({id:ex.id,sets}).main;
     const doneSets=sets.filter(x=>x.done),finished=doneSets.length?compactShareSets({id:ex.id,sets:doneSets}).main:'';
-    return `<div class="group" style="padding:14px"><button class="groupLabel" type="button" data-overview-index="${i}" style="background:transparent;text-align:left;width:100%">${i+1}. ${esc(ex.name)} <span style="color:var(--accent);float:right">開く ›</span></button><div class="groupMeta">${sets.filter(x=>x.done).length}/${sets.length}セット完了${ex.temporary?' · 今日だけ変更':''}${isAltOff(base)?' · 今週は休み（隔週）':isSkipped(base)?' · スキップ':''}</div><div style="margin-top:10px;font-size:13px;line-height:1.9"><div>前回：${esc(prior)}</div><div><b>今回目標：${esc(planned)}</b></div><div>完了：${esc(finished||'未実施')}</div></div></div>`;
+    const mn=machineNoteOf(ex.name);
+    return `<div class="group" style="padding:14px"><button class="groupLabel" type="button" data-overview-index="${i}" style="background:transparent;text-align:left;width:100%">${i+1}. ${esc(ex.name)} <span style="color:var(--accent);float:right">開く ›</span></button><div class="groupMeta">${sets.filter(x=>x.done).length}/${sets.length}セット完了${ex.temporary?' · 今日だけ変更':''}${isAltOff(base)?' · 今週は休み（隔週）':isSkipped(base)?' · スキップ':''}</div>${mn?`<div class="groupMeta" style="color:var(--accent);margin-top:4px">⚙ ${esc(mn).replace(/\n/g,' / ')}</div>`:''}<div style="margin-top:10px;font-size:13px;line-height:1.9"><div>前回：${esc(prior)}</div><div><b>今回目標：${esc(planned)}</b></div><div>完了：${esc(finished||'未実施')}</div></div></div>`;
   }).join('');
   $$('[data-overview-index]').forEach(b=>b.addEventListener('click',()=>{goToExercise(+b.dataset.overviewIndex);showAppView('workoutView')}));
 }
@@ -1533,7 +1659,7 @@ window.addEventListener('pageshow',()=>{if(state.timer){startRestTicker();render
 window.addEventListener('focus',()=>{if(state.timer)renderRest()});
 $('#nextExercise').addEventListener('click',()=>{const list=state.program[session]||[],base=list[idx],ex=effectiveExercise(base),d=ensureDraft(ex),done=d.sets.filter(s=>s.done).length,nextIdx=nextIncompleteIndex(idx),currentComplete=done>=d.sets.length;if(!currentComplete&&nextIdx===null){const r=remainingSetCount();if(!confirm(`残り${r}セットを実施せずにトレーニングを終了しますか？\n記録したセットは保存され、やらなかった種目の次回の目標は前回の記録から計算されます。`))return;finishWorkout(true);return}if(!currentComplete&&nextIdx!==null&&!confirm(`${done}/${d.sets.length}セット完了です。この種目はあとで戻れます。次へ進みますか？`))return;if(nextIdx!==null){goToExercise(nextIdx)}else finishWorkout(true)});
 $('#previousExercise').addEventListener('click',()=>{if(idx>0)goToExercise(idx-1)});
-function finishWorkout(showSheet=true){if(!state.active)return;const l=activeLog(false);if(l)l.endedAt=Date.now();state.active=null;cancelRest(false);if(state.pendingPhysique391){installPhysique391();session=Object.keys(state.program)[0];}else if(state.pendingPowerbuilding390){restorePowerbuilding390();session=Object.keys(state.program)[0];}else if(state.pendingStrengthProgram){upgrade375Program();session=Object.keys(state.program)[0];}if(state.pendingProgram395)upgrade395Program();if(state.pendingProgram399&&!state.program400Applied)applyProgram399();if(state.pendingProgram400)applyProgram400();if(state.pendingProgram420)applyProgram420();if(state.pendingProgram430)applyProgram430();if(state.pendingProgram460)applyProgram460();if(state.pendingProgram470)applyProgram470();if(state.pendingProgram480)applyProgram480();if(state.pendingProgram490)applyProgram490();if(state.pendingProgram500)applyProgram500();if(state.pendingProgram510)applyProgram510();if(state.pendingProgram520)applyProgram520();if(!state.program[session])session=suggestedSession();idx=0;
+function finishWorkout(showSheet=true){if(!state.active)return;const l=activeLog(false);if(l)l.endedAt=Date.now();state.active=null;cancelRest(false);if(state.pendingPhysique391){installPhysique391();session=Object.keys(state.program)[0];}else if(state.pendingPowerbuilding390){restorePowerbuilding390();session=Object.keys(state.program)[0];}else if(state.pendingStrengthProgram){upgrade375Program();session=Object.keys(state.program)[0];}if(state.pendingProgram395)upgrade395Program();if(state.pendingProgram399&&!state.program400Applied)applyProgram399();if(state.pendingProgram400)applyProgram400();if(state.pendingProgram420)applyProgram420();if(state.pendingProgram430)applyProgram430();if(state.pendingProgram460)applyProgram460();if(state.pendingProgram470)applyProgram470();if(state.pendingProgram480)applyProgram480();if(state.pendingProgram490)applyProgram490();if(state.pendingProgram500)applyProgram500();if(state.pendingProgram510)applyProgram510();if(state.pendingProgram520)applyProgram520();if(state.pendingProgram530)applyProgram530();if(!state.program[session])session=suggestedSession();idx=0;
   // v3.9.8: 完了後は次のDayを表示（セッション切替時の終了では切り替え先を優先）。
   if(showSheet){session=suggestedSession();renderWorkout()}
   persist();renderProgress();if(showSheet&&l){showToast(backupOverdue()?'完了 · 7日以上バックアップなし（設定から書き出し）':'トレーニング完了',backupOverdue()?4000:1500);openShare()}}
@@ -1731,7 +1857,7 @@ $('#timerSilent').addEventListener('change',()=>{state.timerSettings.silentOverr
 $('#timerVibrate').checked=!!state.timerSettings.vibrate;$('#timerSound').checked=!!state.timerSettings.sound;$('#timerVibrate').addEventListener('change',()=>{state.timerSettings.vibrate=$('#timerVibrate').checked;persist()});$('#timerSound').addEventListener('change',()=>{state.timerSettings.sound=$('#timerSound').checked;ensureAudio();persist();if(state.timerSettings.sound)showToast('「音を確認」で通知音をテストしてください')});
 $('#testTimerSound').addEventListener('click',async()=>{if(!state.timerSettings.sound){state.timerSettings.sound=true;$('#timerSound').checked=true;persist()}const ok=await ensureAudio();if(ok&&playTimerTone())showToast('音が鳴らない場合は音量・消音モードをご確認ください');else showToast('音声の有効化に失敗しました。Safariで再度お試しください')});
 $('#testTimerVibrate').addEventListener('click',()=>{if(typeof navigator.vibrate!=='function'){showToast('このiPhone環境ではWebアプリの振動に対応していません');return}try{const ok=navigator.vibrate([180,100,180]);showToast(ok===false?'振動を開始できません。iOSの制限の可能性があります':'振動テストを実行しました')}catch(_){showToast('このiPhone環境では振動を利用できません')}});
-$('#resetProgram').addEventListener('click',()=>{if(state.active?.startedAt){showToast('トレーニング終了後に変更できます');return}if(confirm('履歴を残したまま、メニューだけ初期状態に戻しますか？')){state.program=clone(DEFAULT_PROGRAM);state.pendingStrengthProgram=false;state.version=Math.max(+state.version||0,399);state.pendingProgram395=false;state.pendingPhysique391=false;state.pendingPowerbuilding390=false;state.program399Applied=true;state.pendingProgram399=false;state.program400Applied=true;state.pendingProgram400=false;state.program420Applied=true;state.pendingProgram420=false;state.program430Applied=true;state.pendingProgram430=false;state.program460Applied=true;state.pendingProgram460=false;state.program470Applied=true;state.pendingProgram470=false;state.program480Applied=true;state.pendingProgram480=false;state.program490Applied=true;state.pendingProgram490=false;state.program500Applied=true;state.pendingProgram500=false;state.program510Applied=true;state.pendingProgram510=false;state.program520Applied=true;state.pendingProgram520=false;state.version=Math.max(+state.version||0,520);if(!state.block)state.block={startedAt:Date.now(),weeks:8,e1rm:{bench:87.5,squat:92.5,deadlift:100}};state.active=null;programEditDraft=null;editSessionKey=null;session=Object.keys(DEFAULT_PROGRAM)[0];idx=0;persist();renderWorkout();showToast('メニューを初期化しました')}});
+$('#resetProgram').addEventListener('click',()=>{if(state.active?.startedAt){showToast('トレーニング終了後に変更できます');return}if(confirm('履歴を残したまま、メニューだけ初期状態に戻しますか？')){state.program=clone(DEFAULT_PROGRAM);state.pendingStrengthProgram=false;state.version=Math.max(+state.version||0,399);state.pendingProgram395=false;state.pendingPhysique391=false;state.pendingPowerbuilding390=false;state.program399Applied=true;state.pendingProgram399=false;state.program400Applied=true;state.pendingProgram400=false;state.program420Applied=true;state.pendingProgram420=false;state.program430Applied=true;state.pendingProgram430=false;state.program460Applied=true;state.pendingProgram460=false;state.program470Applied=true;state.pendingProgram470=false;state.program480Applied=true;state.pendingProgram480=false;state.program490Applied=true;state.pendingProgram490=false;state.program500Applied=true;state.pendingProgram500=false;state.program510Applied=true;state.pendingProgram510=false;state.program520Applied=true;state.pendingProgram520=false;state.program530Applied=true;state.pendingProgram530=false;state.version=Math.max(+state.version||0,530);if(!state.block)state.block={startedAt:Date.now(),weeks:8,e1rm:{bench:87.5,squat:92.5,deadlift:100}};state.active=null;programEditDraft=null;editSessionKey=null;session=Object.keys(DEFAULT_PROGRAM)[0];idx=0;persist();renderWorkout();showToast('メニューを初期化しました')}});
 // v3.9.8: iPhoneでは共有シート（「ファイルに保存」等）で書き出す。非対応ならダウンロード。
 function markBackup(){state.lastBackupAt=Date.now();persist();renderBackupMeta();renderProgress()}
 async function exportBackup(){
@@ -1746,14 +1872,52 @@ $('#importFile').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f
 // 画面ロック・アプリ切替で停止した音声を、次のタップで毎回再開させる（初回のみだったのを常時に変更）。
 document.addEventListener('pointerdown',()=>{if(state.timerSettings.sound&&audioCtx?.state!=='running')ensureAudio()},{capture:true,passive:true});
 
-$$('.navBtn').forEach(b=>b.addEventListener('click',()=>{document.body.dataset.view=b.dataset.view;$$('.view').forEach(v=>v.classList.remove('on'));$('#'+b.dataset.view).classList.add('on');$$('.navBtn').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.view==='progressView')renderProgress();if(b.dataset.view==='settingsView'&&$('#programEditor').classList.contains('show'))beginProgramEdit()}));
+$$('.navBtn').forEach(b=>b.addEventListener('click',()=>{document.body.dataset.view=b.dataset.view;$$('.view').forEach(v=>v.classList.remove('on'));$('#'+b.dataset.view).classList.add('on');$$('.navBtn').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.view==='progressView')renderProgress();if(b.dataset.view==='settingsView'){renderMachineList();if($('#programEditor').classList.contains('show'))beginProgramEdit()}}));
 $('#restoreNow').addEventListener('click',()=>$('#importFile').click());
 $('#restoreDismiss').addEventListener('click',()=>{state.restoreHintDismissed=true;persist();renderRestoreHint()});
 $('#moreHistory').addEventListener('click',()=>{historyLimit+=20;renderProgress()});
-function renderAll(){renderWorkout();renderProgress();renderShare();renderCondition();renderRest()}
+// v5.3.0: マシン設定メモ。種目名ごとに保存（呼び方違いの同じマシンは共通）。履歴・メニュー・進行中のデータには触れない。
+if(!state.machineSettings||typeof state.machineSettings!=='object'||Array.isArray(state.machineSettings))state.machineSettings={};
+const machineKey=name=>normName(String(name||'').trim());
+function machineNoteOf(name){const v=state.machineSettings?.[machineKey(name)];return v&&typeof v.text==='string'?v.text:''}
+let machineEditName=null;
+function renderMachineNote(ex){
+  const el=$('#machineNote');if(!el)return;if(!ex){el.classList.add('hidden');return}
+  const t=machineNoteOf(ex.name);el.classList.remove('hidden');el.classList.toggle('empty',!t);
+  el.innerHTML=t?`<span class="mnIcon" aria-hidden="true">⚙</span><span class="mnText">${esc(t)}</span><span class="mnEdit">編集</span>`:'＋ マシン設定を記録（シートの高さなど）';
+  el.setAttribute('aria-label',t?`マシン設定：${t}（タップで編集）`:'マシン設定を記録');
+}
+function openMachineSheet(name){
+  machineEditName=String(name||'').trim();if(!machineEditName)return;
+  $('#machineSheetName').textContent=`種目：${machineEditName}`;const t=machineNoteOf(machineEditName);
+  $('#machineText').value=t;$('#clearMachine').classList.toggle('hidden',!t);$('#machineSheet').classList.add('show');
+}
+function closeMachineSheet(){machineEditName=null;$('#machineSheet').classList.remove('show')}
+function saveMachineNote(text){
+  if(!machineEditName)return;const k=machineKey(machineEditName);if(!k)return;
+  const t=String(text||'').replace(/\r/g,'').replace(/[ \t]+\n/g,'\n').trim().slice(0,300);
+  if(t)state.machineSettings[k]={text:t,name:machineEditName,updatedAt:Date.now()};else delete state.machineSettings[k];
+  persist();closeMachineSheet();renderWorkout();renderMachineList();showToast(t?'マシン設定を保存しました':'マシン設定を削除しました');
+}
+function renderMachineList(){
+  const box=$('#machineList');if(!box)return;const seen=new Map();
+  Object.values(state.program||{}).forEach(l=>(Array.isArray(l)?l:[]).forEach(e=>{const k=machineKey(e?.name);if(k&&!seen.has(k))seen.set(k,e.name)}));
+  Object.entries(state.machineSettings||{}).forEach(([k,v])=>{if(!seen.has(k)&&v?.text)seen.set(k,v.name||k)});
+  box.innerHTML=[...seen.values()].map(name=>{const t=machineNoteOf(name);return `<button class="groupRow machineRow" type="button" data-name="${esc(name)}" style="width:100%;background:transparent;text-align:left"><div style="min-width:0"><div class="groupLabel">${esc(name)}</div><div class="groupMeta${t?'':' unset'}">${t?esc(t):'未設定'}</div></div><div class="chev">›</div></button>`}).join('')||'<div class="empty">種目がありません</div>';
+  box.querySelectorAll('.machineRow').forEach(b=>b.addEventListener('click',()=>openMachineSheet(b.dataset.name)));
+}
+const MACHINE_CHIPS=['シート','背もたれ','パッド','角度','手幅','足幅','グリップ','ピン','左右'];
+$('#machineChips').innerHTML=MACHINE_CHIPS.map(c=>`<button type="button" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+$$('#machineChips button').forEach(b=>b.addEventListener('click',()=>{const ta=$('#machineText'),v=ta.value,add=(v&&!v.endsWith('\n')?'\n':'')+b.dataset.chip+'：';ta.value=(v+add).slice(0,300);ta.focus();const n=ta.value.length;try{ta.setSelectionRange(n,n)}catch(_){}}));
+$('#machineNote').addEventListener('click',()=>{const ex=currentEffectiveExercise();if(ex)openMachineSheet(ex.name)});
+$('#saveMachine').addEventListener('click',()=>saveMachineNote($('#machineText').value));
+$('#clearMachine').addEventListener('click',()=>{if(confirm('この種目のマシン設定を削除しますか？'))saveMachineNote('')});
+$('#closeMachine').addEventListener('click',closeMachineSheet);
+$('#machineSheet').addEventListener('click',e=>{if(e.target===$('#machineSheet'))closeMachineSheet()});
+function renderAll(){renderWorkout();renderProgress();renderShare();renderCondition();renderRest();renderMachineList()}
 renderAll();persist();if(state.timer){startRestTicker();requestWakeLock()}
 try{navigator.storage?.persist?.().catch(()=>{})}catch(_){}
-if(program520JustApplied&&!program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：金曜を隔週に（A週＝デッドリフト／B週＝スクワット中重量＋RDL）',5000),400);else if(program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日メニュー（上半身／下半身×2）に戻しました（履歴・重量は引き継ぎ）',5000),400);else if(program500JustApplied&&raw)setTimeout(()=>showToast(`BIG3 8週ブロック開始：推定1RM ベンチ${trimNum(state.block.e1rm.bench)}／スクワット${trimNum(state.block.e1rm.squat)}／デッド${trimNum(state.block.e1rm.deadlift)}kg基準`,5500),400);else if(program490JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日（上半身／下半身×2）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program480JustApplied&&!program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：月曜にラットプルダウン、土曜にバーベルカールを追加しました',4500),400);else if(program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：上胸優先の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program460JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3は3セット・ベンチ週2回・肩の中部／後部を強化（履歴・重量は引き継ぎ）',5000),400);else if(program430JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3＋チンニング中心の各日3種目に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program420JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：ケーブル種目なし・肩プレス／ディップス／チェストプレスを追加（履歴・重量は引き継ぎ）',5000),400);else if(program400JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：GEEKFIT. MEIKE用の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program399JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：Day1に背中・二頭、Day4は上部胸を3セットに',4500),400);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(program530JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週5日（土曜に肩・腕・上胸）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program520JustApplied&&!program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：金曜を隔週に（A週＝デッドリフト／B週＝スクワット中重量＋RDL）',5000),400);else if(program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日メニュー（上半身／下半身×2）に戻しました（履歴・重量は引き継ぎ）',5000),400);else if(program500JustApplied&&raw)setTimeout(()=>showToast(`BIG3 8週ブロック開始：推定1RM ベンチ${trimNum(state.block.e1rm.bench)}／スクワット${trimNum(state.block.e1rm.squat)}／デッド${trimNum(state.block.e1rm.deadlift)}kg基準`,5500),400);else if(program490JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日（上半身／下半身×2）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program480JustApplied&&!program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：月曜にラットプルダウン、土曜にバーベルカールを追加しました',4500),400);else if(program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：上胸優先の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program460JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3は3セット・ベンチ週2回・肩の中部／後部を強化（履歴・重量は引き継ぎ）',5000),400);else if(program430JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3＋チンニング中心の各日3種目に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program420JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：ケーブル種目なし・肩プレス／ディップス／チェストプレスを追加（履歴・重量は引き継ぎ）',5000),400);else if(program400JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：GEEKFIT. MEIKE用の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program399JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：Day1に背中・二頭、Day4は上部胸を3セットに',4500),400);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body>
 </html>
