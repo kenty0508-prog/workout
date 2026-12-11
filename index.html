@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Workout Log v5.3.0</title>
+<title>Workout Log v5.6.0</title>
 <style>
 :root{
   --bg:#f5f5f7;--surface:#ffffff;--text:#111111;--muted:#6e6e73;--line:#dedee3;
@@ -244,7 +244,7 @@ textarea.field{height:auto;min-height:128px;padding:10px 12px;line-height:1.55;r
         <button class="groupRow" id="resetProgram" type="button" style="width:100%;background:transparent;text-align:left"><div><div class="groupLabel" style="color:var(--danger)">メニューを初期状態に戻す</div><div class="groupMeta">履歴は残ります</div></div><div class="chev">›</div></button>
       </div>
     </div>
-    <div class="date" style="text-align:center;padding:8px 0 20px">Workout Log v5.3.0 · データは端末内に保存</div>
+    <div class="date" style="text-align:center;padding:8px 0 20px">Workout Log v5.6.0 · データは端末内に保存</div>
   </section>
 </main>
 
@@ -700,7 +700,17 @@ const PROGRAM_530={
     {id:'ex-skull',name:'EZバー スカルクラッシャー',weight:20,min:10,max:12,sets:3,step:2.5,restSec:60}
   ]
 };
-const DEFAULT_PROGRAM=clone0(PROGRAM_530);
+// v5.4.0: エニタイム新潟近江店へ移籍。シーテッドレッグカール→ライイングレッグカール、ドンキーカーフ→スタンディングカーフレイズ。
+const SWAP540={'ex-legcurl':{id:'ex-pronecurl',name:'ライイングレッグカール'},'ex-donkeycalf':{id:'ex-calf',name:'スタンディングカーフレイズ'}};
+function swap540(program,weightOf){for(const l of Object.values(program||{})){if(!Array.isArray(l))continue;l.forEach((e,i)=>{const s=e&&!e.plan&&!e.temporary&&SWAP540[e.id];if(!s)return;const w=weightOf?weightOf(s.id):0;l[i]=Object.assign({},e,{id:s.id,name:s.name,weight:w>0?w:0})})}return program}
+// v5.5.0: バーベルのインクラインベンチプレス→アイソラテラルインクラインプレス（マシン）。セッティングが難しいため。
+const SWAP550={'ex-incline':{id:'ex-isoincline',name:'アイソラテラルインクラインプレス',min:8,max:10}};
+function swap550(program,weightOf){for(const l of Object.values(program||{})){if(!Array.isArray(l))continue;l.forEach((e,i)=>{const s=e&&!e.plan&&!e.temporary&&SWAP550[e.id];if(!s)return;const w=weightOf?weightOf(s.id):0;const n=Object.assign({},e,s,{weight:w>0?w:0});delete n.minRir;l[i]=n})}return program}
+// v5.6.0: 回復を優先して週の並びを 月=Day1／火=Day2／水=Day3／木=休み／金=Day4／土=Day5 に。
+//  押す種目（月・水・土）と背中（月・水・金）の間を48時間以上空けるため、Day2のスミスショルダープレスとDay4のバーベルカールを外す。
+const DROP560={2:'ex-smithshoulder',4:'ex-bbcurl'};
+function drop560(program){for(const [n,id] of Object.entries(DROP560)){const k=Object.keys(program||{}).find(k=>new RegExp('^Day\\s*'+n+'(\\D|$)').test(k));if(k&&Array.isArray(program[k]))program[k]=program[k].filter(e=>!(e&&e.id===id&&!e.temporary))}return program}
+const DEFAULT_PROGRAM=drop560(swap550(swap540(clone0(PROGRAM_530))));
 function clone0(x){return JSON.parse(JSON.stringify(x))}
 // 週ごとの％・回数・セット（[推定1RMに対する割合, 回数, セット数]）。8週目は最大重量の確認（シングル）。
 const BLOCK_TABLE={
@@ -709,7 +719,7 @@ const BLOCK_TABLE={
 };
 const BLOCK_WEEK_LABEL=['80%','82.5%','85%','87.5%','90%','軽くする週（70%）','92.5%シングル＋85%','最大重量の確認'];
 // 呼び方が変わった同じマシン（前回の記録をつなげる）。
-const NAME_ALIAS={'リアレイズマシン':'リアデルトマシン','プーリーロー':'シーテッドロウ','シーテッドロウマシン':'シーテッドロウ','チェストプレス':'シーテッドチェストプレス'};
+const NAME_ALIAS={'リアレイズマシン':'リアデルトマシン','プーリーロー':'シーテッドロウ','シーテッドロウマシン':'シーテッドロウ','ライイングレッグカール':'プローンレッグカール','チェストプレス':'シーテッドチェストプレス'};
 const normName=n=>NAME_ALIAS[String(n||'')]||String(n||'');
 // v4.3.0: 旧Day（v3.9.9・v4.x）の記録を「前回」に使う。BIG3は重め／軽めの日を混同しない。
 const V4_KEYS=Object.keys(PROGRAM_400);
@@ -759,7 +769,7 @@ const dateText=()=>new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'
 const uid=()=>`w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
 const hashName=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return 'ex-'+(h>>>0).toString(36)};
 const temporaryExerciseId=(name,replacedId='')=>'alt-'+hashName(`${replacedId}|${String(name).trim()}`).slice(3);
-const CANON400={'シーテッドロウマシン':'ex-row','EZバー スカルクラッシャー':'ex-skull','スクワット（軽め）':'ex-squatlight','スクワット（中重量）':'ex-squatmed','スクワット（ボリューム）':'ex-squatvol','ベンチプレス（ボリューム）':'ex-benchvol','リアレイズマシン':'ex-rear','プーリーロー':'ex-row','シーテッドダンベルサイドレイズ':'ex-seatedside','インクラインリアレイズ':'ex-inclinerear','チンニング':'ex-chinup','ディップス':'ex-dip','ライイングサイドレイズ':'ex-lyingside','シーテッドチェストプレス':'ex-seatedchest','ライイングトライセプスEX':'ex-lyingtri','ワイドプルダウン':'ex-widepulldown','アシストディップス':'ex-assistdip','シーテッドロウ':'ex-row','ラテラルレイズマシン':'ex-lateralmachine','ブルガリアンスクワット':'ex-bulgarian','ドンキーカーフ':'ex-donkeycalf','アイソラテラルロウ':'ex-isorow','ケーブルフライ（ロー→ハイ）':'ex-cablefly','インクラインレバーロウ':'ex-inclinelever','ケーブルサイドレイズ':'ex-cableside','アシストチン':'ex-assistchin','ケーブルプルオーバー':'ex-pullover'};
+const CANON400={'シーテッドロウマシン':'ex-row','ライイングレッグカール':'ex-pronecurl','アイソラテラルインクラインプレス':'ex-isoincline','EZバー スカルクラッシャー':'ex-skull','スクワット（軽め）':'ex-squatlight','スクワット（中重量）':'ex-squatmed','スクワット（ボリューム）':'ex-squatvol','ベンチプレス（ボリューム）':'ex-benchvol','リアレイズマシン':'ex-rear','プーリーロー':'ex-row','シーテッドダンベルサイドレイズ':'ex-seatedside','インクラインリアレイズ':'ex-inclinerear','チンニング':'ex-chinup','ディップス':'ex-dip','ライイングサイドレイズ':'ex-lyingside','シーテッドチェストプレス':'ex-seatedchest','ライイングトライセプスEX':'ex-lyingtri','ワイドプルダウン':'ex-widepulldown','アシストディップス':'ex-assistdip','シーテッドロウ':'ex-row','ラテラルレイズマシン':'ex-lateralmachine','ブルガリアンスクワット':'ex-bulgarian','ドンキーカーフ':'ex-donkeycalf','アイソラテラルロウ':'ex-isorow','ケーブルフライ（ロー→ハイ）':'ex-cablefly','インクラインレバーロウ':'ex-inclinelever','ケーブルサイドレイズ':'ex-cableside','アシストチン':'ex-assistchin','ケーブルプルオーバー':'ex-pullover'};
 function canonicalId(name){const n=String(name||'');if(CANON400[n])return CANON400[n];if(n==='インクラインダンベルカール')return 'ex-inclinecurl';if(n==='ベンチプレス')return 'ex-bench';if(n==='ダンベルカール')return 'ex-dbcurl';if(n==='バーベルカール')return 'ex-bbcurl';if(n==='ローマシン')return 'ex-rowmachine';if(n==='シーテッドケーブルロー')return 'ex-cablerow';if(n==='スミスショルダープレス')return 'ex-smithshoulder';if(n==='OHケーブルトライセプスEX')return 'ex-ohtriceps';if(n==='プレートロード・インクラインチェストプレス')return 'ex-inclineplate';if(n==='インクラインダンベルプレス')return 'ex-inclinedb';if(n==='スミスインクラインプレス')return 'ex-smithincline';if(/インクラインベンチプレス/.test(n))return 'ex-incline';if(n==='ラットプルダウン')return 'ex-lat';if(n==='シーテッドロー')return 'ex-row';if(n==='バーベルスクワット')return 'ex-squat';if(n==='レッグプレス')return 'ex-legpress';if(n==='シーテッドレッグカール')return 'ex-legcurl';if(n==='プローンレッグカール')return 'ex-pronecurl';if(n==='Standing Multi Flight サイドレイズ')return 'ex-multiside';if(/サイドレイズ/.test(n))return 'ex-side';if(n==='リアデルト')return 'ex-rear';if(n==='チェストプレス')return 'ex-chestpress';if(n==='ペックフライ')return 'ex-pecfly';if(n==='プリーチャーカール')return 'ex-preacher';if(n==='デッドリフト')return 'ex-deadlift';if(n==='レッグエクステンション')return 'ex-legext';if(n==='プレートロード・ロー')return 'ex-platerow';if(n==='Standing Multi Flight サイドレイズ')return 'ex-multiside';if(n==='トライセプスプレスダウン')return 'ex-triceps';if(n==='ショルダープレス')return 'ex-shoulderpress';if(n==='スタンディングカーフレイズ')return 'ex-calf';if(n==='ヒップスラストマシン')return 'ex-hipthrust';if(n==='アブドミナル'||n==='アブドミナルマシン')return 'ex-abs';if(n==='ラットプルダウンマシン')return 'ex-lat';if(n==='チェストプレスマシン')return 'ex-chestpress';if(n==='チェストサポート・ロー')return 'ex-chestsupportedrow';if(n==='プリーチャーカールマシン')return 'ex-preacher';if(n==='45°プレートロード・レッグプレス'||n==='45°プレートロード・レッグプレス（足位置高め）')return 'ex-legpress45';if(n==='ヒップスラスト／グルートドライブ')return 'ex-hipthrust';if(n==='プレートロード式プルダウン')return 'ex-platepulldown';if(n==='プレートロード式ロー')return 'ex-platerow';if(n==='ショルダープレスマシン')return 'ex-shoulderpress';if(n==='リアデルトマシン')return 'ex-rear';if(n==='ルーマニアンデッドリフト')return 'ex-rdl';return null}
 const trimNum=n=>Number(n).toLocaleString('ja-JP',{maximumFractionDigits:2});
 const fmtTime=sec=>{sec=Math.max(0,Math.round(+sec||0));return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`};
@@ -769,7 +779,7 @@ function defaultRestSec(name){const n=String(name||'');if(/ベンチ|スクワ�
 let raw=null;try{raw=JSON.parse(localStorage.getItem('workout-log-v35')||'null')}catch(_){}
 if(!raw){for(const key of ['workout-log-v34','workout-log-v33','workout-log-v32','workout-log-v31','workout-log-v3','workout-log-v2','workout-log-v1']){try{const x=JSON.parse(localStorage.getItem(key)||'null');if(x){raw=x;break}}catch(_){}}}
 let state={version:396,logs:[],memo:'',program:clone(DEFAULT_PROGRAM),conditions:{},active:null,timer:null,timerSettings:{vibrate:false,sound:true},lastBackupAt:null,machineSettings:{}};
-if(raw){state.lastBackupAt=+raw.lastBackupAt||null;state.program399Applied=!!raw.program399Applied;state.program400Applied=!!raw.program400Applied;state.pendingProgram400=!!raw.pendingProgram400;state.program420Applied=!!raw.program420Applied;state.pendingProgram420=!!raw.pendingProgram420;state.program430Applied=!!raw.program430Applied;state.pendingProgram430=!!raw.pendingProgram430;state.program460Applied=!!raw.program460Applied;state.pendingProgram460=!!raw.pendingProgram460;state.program470Applied=!!raw.program470Applied;state.pendingProgram470=!!raw.pendingProgram470;state.program480Applied=!!raw.program480Applied;state.pendingProgram480=!!raw.pendingProgram480;state.program490Applied=!!raw.program490Applied;state.pendingProgram490=!!raw.pendingProgram490;state.program500Applied=!!raw.program500Applied;state.pendingProgram500=!!raw.pendingProgram500;state.block=raw.block||null;state.program510Applied=!!raw.program510Applied;state.pendingProgram510=!!raw.pendingProgram510;state.program520Applied=!!raw.program520Applied;state.pendingProgram520=!!raw.pendingProgram520;state.program530Applied=!!raw.program530Applied;state.pendingProgram530=!!raw.pendingProgram530;state.machineSettings=raw.machineSettings&&typeof raw.machineSettings==='object'&&!Array.isArray(raw.machineSettings)?raw.machineSettings:{};state.pendingProgram399=!!raw.pendingProgram399;state.logs=Array.isArray(raw.logs)?raw.logs:[];state.memo=raw.memo||'';state.program=raw.program||clone(DEFAULT_PROGRAM);state.conditions=raw.conditions||{};state.timerSettings=raw.timerSettings||{vibrate:false,sound:true};state.active=raw.active||null;state.timer=raw.timer||null;state.pendingStrengthProgram=!!raw.pendingStrengthProgram;state.pendingPowerbuilding390=!!raw.pendingPowerbuilding390;state.pendingPhysique391=!!raw.pendingPhysique391;state.pendingProgram395=!!raw.pendingProgram395}
+if(raw){state.lastBackupAt=+raw.lastBackupAt||null;state.program399Applied=!!raw.program399Applied;state.program400Applied=!!raw.program400Applied;state.pendingProgram400=!!raw.pendingProgram400;state.program420Applied=!!raw.program420Applied;state.pendingProgram420=!!raw.pendingProgram420;state.program430Applied=!!raw.program430Applied;state.pendingProgram430=!!raw.pendingProgram430;state.program460Applied=!!raw.program460Applied;state.pendingProgram460=!!raw.pendingProgram460;state.program470Applied=!!raw.program470Applied;state.pendingProgram470=!!raw.pendingProgram470;state.program480Applied=!!raw.program480Applied;state.pendingProgram480=!!raw.pendingProgram480;state.program490Applied=!!raw.program490Applied;state.pendingProgram490=!!raw.pendingProgram490;state.program500Applied=!!raw.program500Applied;state.pendingProgram500=!!raw.pendingProgram500;state.block=raw.block||null;state.program510Applied=!!raw.program510Applied;state.pendingProgram510=!!raw.pendingProgram510;state.program520Applied=!!raw.program520Applied;state.pendingProgram520=!!raw.pendingProgram520;state.program530Applied=!!raw.program530Applied;state.pendingProgram530=!!raw.pendingProgram530;state.program540Applied=!!raw.program540Applied;state.pendingProgram540=!!raw.pendingProgram540;state.program550Applied=!!raw.program550Applied;state.pendingProgram550=!!raw.pendingProgram550;state.program560Applied=!!raw.program560Applied;state.pendingProgram560=!!raw.pendingProgram560;state.machineSettings=raw.machineSettings&&typeof raw.machineSettings==='object'&&!Array.isArray(raw.machineSettings)?raw.machineSettings:{};state.pendingProgram399=!!raw.pendingProgram399;state.logs=Array.isArray(raw.logs)?raw.logs:[];state.memo=raw.memo||'';state.program=raw.program||clone(DEFAULT_PROGRAM);state.conditions=raw.conditions||{};state.timerSettings=raw.timerSettings||{vibrate:false,sound:true};state.active=raw.active||null;state.timer=raw.timer||null;state.pendingStrengthProgram=!!raw.pendingStrengthProgram;state.pendingPowerbuilding390=!!raw.pendingPowerbuilding390;state.pendingPhysique391=!!raw.pendingPhysique391;state.pendingProgram395=!!raw.pendingProgram395}
 // v3.9.7: enable timer sound for users migrating from v3.9.6, where it defaulted off.
 // Preserve an explicitly enabled sound setting; old false values were the prior default.
 if(raw && (+raw.version||0)<396){state.timerSettings=state.timerSettings||{};state.timerSettings.sound=true;state.timerSettings.vibrate=false;state.version=396;}
@@ -1275,6 +1285,58 @@ if(!state.program530Applied){
     if(busy||state.pendingProgram400||state.pendingProgram420||state.pendingProgram430||state.pendingProgram460||state.pendingProgram470||state.pendingProgram480||state.pendingProgram490||state.pendingProgram500||state.pendingProgram510||state.pendingProgram520)state.pendingProgram530=true;else applyProgram530();
   }
 }
+// v5.4.0: 2種目の入れ替えだけ。ほかの種目・重量・休憩・自分で足した種目はそのまま。進行中のワークアウトがあれば終了後に適用。
+let program540JustApplied=false;
+function applyProgram540(){
+  swap540(state.program,lastLoggedWeight);
+  if(!state.active?.startedAt)state.active=null;
+  state.program540Applied=true;state.pendingProgram540=false;
+  state.version=Math.max(+state.version||0,540);
+  program540JustApplied=true;
+}
+if(!state.program540Applied){
+  if(!raw){state.program540Applied=true}
+  else{
+    const a=state.active;
+    const busy=a&&activeIsCurrent(a)&&(!!a.startedAt||Object.values(a.drafts||{}).some(d=>d.dirty||(d.sets||[]).some(x=>x.done)));
+    if(busy||state.pendingProgram530||state.pendingProgram520||state.pendingProgram510)state.pendingProgram540=true;else applyProgram540();
+  }
+}
+// v5.5.0: インクラインベンチプレスの入れ替えだけ。ほかは変更しない。進行中のワークアウトがあれば終了後に適用。
+let program550JustApplied=false;
+function applyProgram550(){
+  // 新しいマシンの記録がまだなければ、バーベルの直近重量の8割を目安の初期重量にする（「自重」表示を避ける）。
+  swap550(state.program,id=>{const w=lastLoggedWeight(id);if(w>0)return w;const bb=lastLoggedWeight('ex-incline');return bb>0?Math.round(bb*0.8/2.5)*2.5:0});
+  if(!state.active?.startedAt)state.active=null;
+  state.program550Applied=true;state.pendingProgram550=false;
+  state.version=Math.max(+state.version||0,550);
+  program550JustApplied=true;
+}
+if(!state.program550Applied){
+  if(!raw){state.program550Applied=true}
+  else{
+    const a=state.active;
+    const busy=a&&activeIsCurrent(a)&&(!!a.startedAt||Object.values(a.drafts||{}).some(d=>d.dirty||(d.sets||[]).some(x=>x.done)));
+    if(busy||state.pendingProgram540||state.pendingProgram530||state.pendingProgram520||state.pendingProgram510)state.pendingProgram550=true;else applyProgram550();
+  }
+}
+// v5.6.0: 2種目を外すだけ。ほかは変更しない。進行中のワークアウトがあれば終了後に適用。
+let program560JustApplied=false;
+function applyProgram560(){
+  drop560(state.program);
+  if(!state.active?.startedAt)state.active=null;
+  state.program560Applied=true;state.pendingProgram560=false;
+  state.version=Math.max(+state.version||0,560);
+  program560JustApplied=true;
+}
+if(!state.program560Applied){
+  if(!raw){state.program560Applied=true}
+  else{
+    const a=state.active;
+    const busy=a&&activeIsCurrent(a)&&(!!a.startedAt||Object.values(a.drafts||{}).some(d=>d.dirty||(d.sets||[]).some(x=>x.done)));
+    if(busy||state.pendingProgram550||state.pendingProgram540||state.pendingProgram530||state.pendingProgram520||state.pendingProgram510)state.pendingProgram560=true;else applyProgram560();
+  }
+}
 if((+state.version||0)<399)state.version=399;
 if(state.timer&&!state.active)state.timer=null;
 if(state.timer){const age=Date.now()-(+state.timer.startedAt||0),sameDay=state.timer.date===isoToday()||age<6*3600000;if(!sameDay||!state.timer.startedAt){state.timer=null}else if(age>20*60*1000){if(confirm('前回の休憩タイマーが20分以上経過しています。破棄しますか？'))state.timer=null}}
@@ -1659,7 +1721,7 @@ window.addEventListener('pageshow',()=>{if(state.timer){startRestTicker();render
 window.addEventListener('focus',()=>{if(state.timer)renderRest()});
 $('#nextExercise').addEventListener('click',()=>{const list=state.program[session]||[],base=list[idx],ex=effectiveExercise(base),d=ensureDraft(ex),done=d.sets.filter(s=>s.done).length,nextIdx=nextIncompleteIndex(idx),currentComplete=done>=d.sets.length;if(!currentComplete&&nextIdx===null){const r=remainingSetCount();if(!confirm(`残り${r}セットを実施せずにトレーニングを終了しますか？\n記録したセットは保存され、やらなかった種目の次回の目標は前回の記録から計算されます。`))return;finishWorkout(true);return}if(!currentComplete&&nextIdx!==null&&!confirm(`${done}/${d.sets.length}セット完了です。この種目はあとで戻れます。次へ進みますか？`))return;if(nextIdx!==null){goToExercise(nextIdx)}else finishWorkout(true)});
 $('#previousExercise').addEventListener('click',()=>{if(idx>0)goToExercise(idx-1)});
-function finishWorkout(showSheet=true){if(!state.active)return;const l=activeLog(false);if(l)l.endedAt=Date.now();state.active=null;cancelRest(false);if(state.pendingPhysique391){installPhysique391();session=Object.keys(state.program)[0];}else if(state.pendingPowerbuilding390){restorePowerbuilding390();session=Object.keys(state.program)[0];}else if(state.pendingStrengthProgram){upgrade375Program();session=Object.keys(state.program)[0];}if(state.pendingProgram395)upgrade395Program();if(state.pendingProgram399&&!state.program400Applied)applyProgram399();if(state.pendingProgram400)applyProgram400();if(state.pendingProgram420)applyProgram420();if(state.pendingProgram430)applyProgram430();if(state.pendingProgram460)applyProgram460();if(state.pendingProgram470)applyProgram470();if(state.pendingProgram480)applyProgram480();if(state.pendingProgram490)applyProgram490();if(state.pendingProgram500)applyProgram500();if(state.pendingProgram510)applyProgram510();if(state.pendingProgram520)applyProgram520();if(state.pendingProgram530)applyProgram530();if(!state.program[session])session=suggestedSession();idx=0;
+function finishWorkout(showSheet=true){if(!state.active)return;const l=activeLog(false);if(l)l.endedAt=Date.now();state.active=null;cancelRest(false);if(state.pendingPhysique391){installPhysique391();session=Object.keys(state.program)[0];}else if(state.pendingPowerbuilding390){restorePowerbuilding390();session=Object.keys(state.program)[0];}else if(state.pendingStrengthProgram){upgrade375Program();session=Object.keys(state.program)[0];}if(state.pendingProgram395)upgrade395Program();if(state.pendingProgram399&&!state.program400Applied)applyProgram399();if(state.pendingProgram400)applyProgram400();if(state.pendingProgram420)applyProgram420();if(state.pendingProgram430)applyProgram430();if(state.pendingProgram460)applyProgram460();if(state.pendingProgram470)applyProgram470();if(state.pendingProgram480)applyProgram480();if(state.pendingProgram490)applyProgram490();if(state.pendingProgram500)applyProgram500();if(state.pendingProgram510)applyProgram510();if(state.pendingProgram520)applyProgram520();if(state.pendingProgram530)applyProgram530();if(state.pendingProgram540)applyProgram540();if(state.pendingProgram550)applyProgram550();if(state.pendingProgram560)applyProgram560();if(!state.program[session])session=suggestedSession();idx=0;
   // v3.9.8: 完了後は次のDayを表示（セッション切替時の終了では切り替え先を優先）。
   if(showSheet){session=suggestedSession();renderWorkout()}
   persist();renderProgress();if(showSheet&&l){showToast(backupOverdue()?'完了 · 7日以上バックアップなし（設定から書き出し）':'トレーニング完了',backupOverdue()?4000:1500);openShare()}}
@@ -1857,7 +1919,7 @@ $('#timerSilent').addEventListener('change',()=>{state.timerSettings.silentOverr
 $('#timerVibrate').checked=!!state.timerSettings.vibrate;$('#timerSound').checked=!!state.timerSettings.sound;$('#timerVibrate').addEventListener('change',()=>{state.timerSettings.vibrate=$('#timerVibrate').checked;persist()});$('#timerSound').addEventListener('change',()=>{state.timerSettings.sound=$('#timerSound').checked;ensureAudio();persist();if(state.timerSettings.sound)showToast('「音を確認」で通知音をテストしてください')});
 $('#testTimerSound').addEventListener('click',async()=>{if(!state.timerSettings.sound){state.timerSettings.sound=true;$('#timerSound').checked=true;persist()}const ok=await ensureAudio();if(ok&&playTimerTone())showToast('音が鳴らない場合は音量・消音モードをご確認ください');else showToast('音声の有効化に失敗しました。Safariで再度お試しください')});
 $('#testTimerVibrate').addEventListener('click',()=>{if(typeof navigator.vibrate!=='function'){showToast('このiPhone環境ではWebアプリの振動に対応していません');return}try{const ok=navigator.vibrate([180,100,180]);showToast(ok===false?'振動を開始できません。iOSの制限の可能性があります':'振動テストを実行しました')}catch(_){showToast('このiPhone環境では振動を利用できません')}});
-$('#resetProgram').addEventListener('click',()=>{if(state.active?.startedAt){showToast('トレーニング終了後に変更できます');return}if(confirm('履歴を残したまま、メニューだけ初期状態に戻しますか？')){state.program=clone(DEFAULT_PROGRAM);state.pendingStrengthProgram=false;state.version=Math.max(+state.version||0,399);state.pendingProgram395=false;state.pendingPhysique391=false;state.pendingPowerbuilding390=false;state.program399Applied=true;state.pendingProgram399=false;state.program400Applied=true;state.pendingProgram400=false;state.program420Applied=true;state.pendingProgram420=false;state.program430Applied=true;state.pendingProgram430=false;state.program460Applied=true;state.pendingProgram460=false;state.program470Applied=true;state.pendingProgram470=false;state.program480Applied=true;state.pendingProgram480=false;state.program490Applied=true;state.pendingProgram490=false;state.program500Applied=true;state.pendingProgram500=false;state.program510Applied=true;state.pendingProgram510=false;state.program520Applied=true;state.pendingProgram520=false;state.program530Applied=true;state.pendingProgram530=false;state.version=Math.max(+state.version||0,530);if(!state.block)state.block={startedAt:Date.now(),weeks:8,e1rm:{bench:87.5,squat:92.5,deadlift:100}};state.active=null;programEditDraft=null;editSessionKey=null;session=Object.keys(DEFAULT_PROGRAM)[0];idx=0;persist();renderWorkout();showToast('メニューを初期化しました')}});
+$('#resetProgram').addEventListener('click',()=>{if(state.active?.startedAt){showToast('トレーニング終了後に変更できます');return}if(confirm('履歴を残したまま、メニューだけ初期状態に戻しますか？')){state.program=clone(DEFAULT_PROGRAM);state.pendingStrengthProgram=false;state.version=Math.max(+state.version||0,399);state.pendingProgram395=false;state.pendingPhysique391=false;state.pendingPowerbuilding390=false;state.program399Applied=true;state.pendingProgram399=false;state.program400Applied=true;state.pendingProgram400=false;state.program420Applied=true;state.pendingProgram420=false;state.program430Applied=true;state.pendingProgram430=false;state.program460Applied=true;state.pendingProgram460=false;state.program470Applied=true;state.pendingProgram470=false;state.program480Applied=true;state.pendingProgram480=false;state.program490Applied=true;state.pendingProgram490=false;state.program500Applied=true;state.pendingProgram500=false;state.program510Applied=true;state.pendingProgram510=false;state.program520Applied=true;state.pendingProgram520=false;state.program530Applied=true;state.pendingProgram530=false;state.program540Applied=true;state.pendingProgram540=false;state.program550Applied=true;state.pendingProgram550=false;state.program560Applied=true;state.pendingProgram560=false;state.version=Math.max(+state.version||0,560);if(!state.block)state.block={startedAt:Date.now(),weeks:8,e1rm:{bench:87.5,squat:92.5,deadlift:100}};state.active=null;programEditDraft=null;editSessionKey=null;session=Object.keys(DEFAULT_PROGRAM)[0];idx=0;persist();renderWorkout();showToast('メニューを初期化しました')}});
 // v3.9.8: iPhoneでは共有シート（「ファイルに保存」等）で書き出す。非対応ならダウンロード。
 function markBackup(){state.lastBackupAt=Date.now();persist();renderBackupMeta();renderProgress()}
 async function exportBackup(){
@@ -1917,7 +1979,7 @@ $('#machineSheet').addEventListener('click',e=>{if(e.target===$('#machineSheet')
 function renderAll(){renderWorkout();renderProgress();renderShare();renderCondition();renderRest();renderMachineList()}
 renderAll();persist();if(state.timer){startRestTicker();requestWakeLock()}
 try{navigator.storage?.persist?.().catch(()=>{})}catch(_){}
-if(program530JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週5日（土曜に肩・腕・上胸）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program520JustApplied&&!program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：金曜を隔週に（A週＝デッドリフト／B週＝スクワット中重量＋RDL）',5000),400);else if(program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日メニュー（上半身／下半身×2）に戻しました（履歴・重量は引き継ぎ）',5000),400);else if(program500JustApplied&&raw)setTimeout(()=>showToast(`BIG3 8週ブロック開始：推定1RM ベンチ${trimNum(state.block.e1rm.bench)}／スクワット${trimNum(state.block.e1rm.squat)}／デッド${trimNum(state.block.e1rm.deadlift)}kg基準`,5500),400);else if(program490JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日（上半身／下半身×2）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program480JustApplied&&!program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：月曜にラットプルダウン、土曜にバーベルカールを追加しました',4500),400);else if(program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：上胸優先の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program460JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3は3セット・ベンチ週2回・肩の中部／後部を強化（履歴・重量は引き継ぎ）',5000),400);else if(program430JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3＋チンニング中心の各日3種目に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program420JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：ケーブル種目なし・肩プレス／ディップス／チェストプレスを追加（履歴・重量は引き継ぎ）',5000),400);else if(program400JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：GEEKFIT. MEIKE用の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program399JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：Day1に背中・二頭、Day4は上部胸を3セットに',4500),400);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(program560JustApplied&&!program550JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：回復優先の並びに（Day2のスミスショルダープレス・Day4のバーベルカールを外しました）',5000),400);else if(program550JustApplied&&!program540JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：Day3のインクラインをアイソラテラルインクラインプレス（マシン）に変更しました',5000),400);else if(program540JustApplied&&raw)setTimeout(()=>showToast(program530JustApplied?'メニュー更新：週5日＋近江店用（ライイングレッグカール・スタンディングカーフ）に切り替えました':'メニュー更新：近江店用に2種目を入れ替えました（ライイングレッグカール・スタンディングカーフ）',5000),400);else if(program530JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週5日（土曜に肩・腕・上胸）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program520JustApplied&&!program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：金曜を隔週に（A週＝デッドリフト／B週＝スクワット中重量＋RDL）',5000),400);else if(program510JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日メニュー（上半身／下半身×2）に戻しました（履歴・重量は引き継ぎ）',5000),400);else if(program500JustApplied&&raw)setTimeout(()=>showToast(`BIG3 8週ブロック開始：推定1RM ベンチ${trimNum(state.block.e1rm.bench)}／スクワット${trimNum(state.block.e1rm.squat)}／デッド${trimNum(state.block.e1rm.deadlift)}kg基準`,5500),400);else if(program490JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：週4日（上半身／下半身×2）に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program480JustApplied&&!program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：月曜にラットプルダウン、土曜にバーベルカールを追加しました',4500),400);else if(program470JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：上胸優先の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program460JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3は3セット・ベンチ週2回・肩の中部／後部を強化（履歴・重量は引き継ぎ）',5000),400);else if(program430JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：BIG3＋チンニング中心の各日3種目に切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program420JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：ケーブル種目なし・肩プレス／ディップス／チェストプレスを追加（履歴・重量は引き継ぎ）',5000),400);else if(program400JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：GEEKFIT. MEIKE用の5日メニューに切り替えました（履歴・重量は引き継ぎ）',5000),400);else if(program399JustApplied&&raw)setTimeout(()=>showToast('メニュー更新：Day1に背中・二頭、Day4は上部胸を3セットに',4500),400);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body>
 </html>
